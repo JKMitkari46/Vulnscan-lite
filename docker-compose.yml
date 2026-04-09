@@ -1,0 +1,39 @@
+version: '3.8'
+
+services:
+  redis:
+    image: redis:7
+    container_name: vulnscan_redis
+    ports:
+      - "6379:6379"
+
+  backend:
+    build: .
+    container_name: vulnscan_backend
+    command: uvicorn api.main:app --host 0.0.0.0 --port 8000
+    ports:
+      - "8000:8000"
+    depends_on:
+      - redis
+
+  worker:
+    build: .
+    container_name: vulnscan_worker
+    command: celery -A worker.celery_worker.celery_app worker --loglevel=info --pool=solo
+    depends_on:
+      - redis
+      
+  postgres:
+    image: postgres
+    environment:
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: pass
+      POSTGRES_DB: vulnscan
+  
+  frontend:
+    build: ./frontend
+    container_name: vulnscan_frontend
+    ports:
+      - "3000:4173"
+    depends_on:
+      - backend
